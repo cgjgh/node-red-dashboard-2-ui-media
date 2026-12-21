@@ -34,23 +34,32 @@
     "dev": "NODE_ENV=development vite build --mode development --watch",
     "lint": "eslint --ext .js,.vue,.cjs,.mjs .",
     "lint:fix": "eslint --ext .js,.vue,.cjs,.mjs . --fix",
-    "test": "node --test"
+    "test:unit": "node --test test/*.test.js test/*.test.mjs",
+    "test:ui": "vitest run",
+    "test": "npm run test:unit && npm run test:ui",
+    "test:e2e": "playwright test",
+    "workbench": "d2-workbench",
+    "dev:nodered": "d2-dev"
   },
   "dependencies": {
     "vue": "^3.4.5",
     "vuex": "^4.1.0"
   },
   "devDependencies": {
+    "@cgjgh/node-red-dashboard-2-test-kit": "git+https://github.com/cgjgh/node-red-dashboard-2-test-kit.git#main",
     "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "^2.4.6",
     "eslint": "^8.57.0",
     "eslint-config-standard": "^17.1.0",
     "eslint-plugin-import": "^2.29.1",
     "eslint-plugin-n": "^16.6.2",
     "eslint-plugin-promise": "^6.1.1",
     "eslint-plugin-vue": "^9.26.0",
+    "happy-dom": "^20.0.0",
     "vite": "^8.4.5",
     "vite-plugin-css-injected-by-js": "^5.0.3",
-    "vite-plugin-static-copy": "^4.1.1"
+    "vite-plugin-static-copy": "^4.1.1",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=18.0.0"

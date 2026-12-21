@@ -81,7 +81,7 @@
                 "node": true
             },
             "rules": {
-                "import/no-unresolved": ["error", { "ignore": ["^node:"] }]
+                "import/no-unresolved": ["error", { "ignore": ["^node:", "^@cgjgh/node-red-dashboard-2-test-kit"] }]
             }
         },
         {
@@ -96,7 +96,7 @@
             }
         },
         {
-            "files": "vite.config.mjs",
+            "files": ["vite.config.mjs", "vitest.config.mjs", "playwright.config.mjs", "e2e/**"],
             "parserOptions": {
                 "sourceType": "module",
                 "ecmaVersion": 2022
