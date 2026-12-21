@@ -1,0 +1,15 @@
+{
+    "ui-media": {
+        "label": {
+            "name": "Name",
+            "group": "Group",
+            "size": "Size",
+            "label": "Label",
+            "sourceMode": "Source",
+            "defaultUrl": "Default URL",
+            "mediaType": "Media Type",
+            "fit": "Object Fit",
+            "placeholder": "Placeholder"
+        }
+    }
+}

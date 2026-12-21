@@ -1,0 +1,62 @@
+[
+    {
+        "id": "ex-gal-tab-1",
+        "type": "tab",
+        "label": "ui-media: Gallery Carousel",
+        "disabled": false,
+        "info": "Demonstrates loading a multi-image gallery with thumbnails, captions, and append/next/prev controls."
+    },
+    {
+        "id": "ex-gal-inject",
+        "type": "inject",
+        "z": "ex-gal-tab-1",
+        "name": "Load 3-Slide Gallery",
+        "props": [{ "p": "payload" }],
+        "x": 190,
+        "y": 140,
+        "wires": [["ex-gal-fn"]]
+    },
+    {
+        "id": "ex-gal-fn",
+        "type": "function",
+        "z": "ex-gal-tab-1",
+        "name": "Build Gallery Array",
+        "func": "function slide(title, bg, accent) {\n    const svg = `<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"800\" height=\"450\"><rect width=\"800\" height=\"450\" fill=\"${bg}\"/><circle cx=\"400\" cy=\"225\" r=\"110\" fill=\"${accent}\" opacity=\"0.85\"/><text x=\"400\" y=\"235\" text-anchor=\"middle\" fill=\"white\" font-size=\"36\" font-family=\"sans-serif\">${title}</text></svg>`;\n    return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;\n}\nmsg.payload = [\n    { id: 'cam-1', src: slide('Camera 1', '#0f172a', '#2563eb'), title: 'Front Gate', caption: 'Live snapshot' },\n    { id: 'cam-2', src: slide('Camera 2', '#1e1b4b', '#7c3aed'), title: 'Loading Dock', caption: 'Motion detected' },\n    { id: 'cam-3', src: slide('Camera 3', '#064e3b', '#10b981'), title: 'Warehouse B', caption: 'All clear' }\n];\nreturn msg;",
+        "outputs": 1,
+        "x": 410,
+        "y": 140,
+        "wires": [["ex-gal-node"]]
+    },
+    {
+        "id": "ex-gal-next",
+        "type": "inject",
+        "z": "ex-gal-tab-1",
+        "name": "Next Slide",
+        "props": [{ "p": "action", "v": "next", "vt": "str" }],
+        "x": 160,
+        "y": 200,
+        "wires": [["ex-gal-node"]]
+    },
+    {
+        "id": "ex-gal-node",
+        "type": "ui-media",
+        "z": "ex-gal-tab-1",
+        "name": "Camera Gallery",
+        "label": "Multi-Camera Gallery",
+        "showThumbnails": true,
+        "enableLightbox": true,
+        "x": 650,
+        "y": 170,
+        "wires": [["ex-gal-dbg"]]
+    },
+    {
+        "id": "ex-gal-dbg",
+        "type": "debug",
+        "z": "ex-gal-tab-1",
+        "name": "Gallery Events",
+        "active": true,
+        "x": 850,
+        "y": 170,
+        "wires": []
+    }
+]

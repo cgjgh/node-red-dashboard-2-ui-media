@@ -1,0 +1,74 @@
+[
+    {
+        "id": "ex-cv-tab-1",
+        "type": "tab",
+        "label": "ui-media: AI / CV Overlays",
+        "disabled": false,
+        "info": "Demonstrates bounding boxes, polygons, points, and live overlay updates without re-sending the image."
+    },
+    {
+        "id": "ex-cv-inject-scene",
+        "type": "inject",
+        "z": "ex-cv-tab-1",
+        "name": "Load Scene + Overlays",
+        "props": [{ "p": "payload" }],
+        "x": 190,
+        "y": 140,
+        "wires": [["ex-cv-fn-scene"]]
+    },
+    {
+        "id": "ex-cv-fn-scene",
+        "type": "function",
+        "z": "ex-cv-tab-1",
+        "name": "Scene with detections",
+        "func": "const svg = `<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"800\" height=\"500\"><rect width=\"800\" height=\"500\" fill=\"#0f172a\"/><rect x=\"90\" y=\"120\" width=\"210\" height=\"260\" rx=\"12\" fill=\"#334155\"/><rect x=\"420\" y=\"210\" width=\"250\" height=\"170\" rx=\"12\" fill=\"#475569\"/><text x=\"400\" y=\"52\" text-anchor=\"middle\" fill=\"#cbd5e1\" font-size=\"24\" font-family=\"sans-serif\">Inspection Station #4</text></svg>`;\nmsg.payload = {\n    src: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,\n    title: 'Line 4 — Quality Inspection',\n    caption: 'Click a box to inspect metadata, or draw an ROI.',\n    overlays: [\n        { id: 'det-1', type: 'bbox', label: 'part-ok', confidence: 0.96, bbox: [0.11, 0.24, 0.265, 0.52], color: '#22c55e', metadata: { serial: 'A-1042', defect: 'none' } },\n        { id: 'det-2', type: 'bbox', label: 'weld-check', confidence: 0.78, xyxy: [0.52, 0.42, 0.84, 0.76], color: '#f59e0b', dashed: true, metadata: { zone: 'B2' } },\n        { id: 'zone-1', type: 'polygon', label: 'ROI Zone', color: '#38bdf8', points: [[0.05, 0.15], [0.95, 0.15], [0.95, 0.9], [0.05, 0.9]], fillOpacity: 0.08 }\n    ]\n};\nreturn msg;",
+        "outputs": 1,
+        "x": 420,
+        "y": 140,
+        "wires": [["ex-cv-node"]]
+    },
+    {
+        "id": "ex-cv-inject-update",
+        "type": "inject",
+        "z": "ex-cv-tab-1",
+        "name": "Update overlays only",
+        "props": [{ "p": "payload" }],
+        "x": 190,
+        "y": 200,
+        "wires": [["ex-cv-fn-update"]]
+    },
+    {
+        "id": "ex-cv-fn-update",
+        "type": "function",
+        "z": "ex-cv-tab-1",
+        "name": "setOverlays action",
+        "func": "msg.action = 'setOverlays';\nmsg.overlays = [\n    { id: 'det-alert', type: 'bbox', label: 'anomaly', confidence: 0.91, bbox: [0.52, 0.42, 0.32, 0.34], color: '#ef4444' },\n    { id: 'pt-1', type: 'point', label: 'pin-1', x: 0.24, y: 0.5, color: '#38bdf8' }\n];\nreturn msg;",
+        "outputs": 1,
+        "x": 410,
+        "y": 200,
+        "wires": [["ex-cv-node"]]
+    },
+    {
+        "id": "ex-cv-node",
+        "type": "ui-media",
+        "z": "ex-cv-tab-1",
+        "name": "CV Inspector",
+        "label": "AI / CV Inspection",
+        "showOverlays": true,
+        "allowDrawRoi": true,
+        "coordinateSpace": "auto",
+        "x": 650,
+        "y": 170,
+        "wires": [["ex-cv-dbg"]]
+    },
+    {
+        "id": "ex-cv-dbg",
+        "type": "debug",
+        "z": "ex-cv-tab-1",
+        "name": "CV Events",
+        "active": true,
+        "x": 830,
+        "y": 170,
+        "wires": []
+    }
+]

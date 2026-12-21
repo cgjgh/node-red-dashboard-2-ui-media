@@ -1,0 +1,112 @@
+{
+    "root": true,
+    "env": {
+        "es2022": true
+    },
+    "extends": [
+        "eslint:recommended",
+        "standard",
+        "plugin:import/recommended",
+        "plugin:promise/recommended"
+    ],
+    "globals": {
+        "RED": "readonly",
+        "$": "readonly"
+    },
+    "parserOptions": {
+        "ecmaVersion": 2022
+    },
+    "ignorePatterns": ["ui/dist/", "resources/ui-media.umd.js", "node_modules/", "*.svg"],
+    "rules": {
+        "indent": ["error", 4],
+        "object-shorthand": ["error"],
+        "sort-imports": [
+            "error",
+            {
+                "ignoreDeclarationSort": true
+            }
+        ],
+        "no-console": ["error", { "allow": ["info", "warn", "error", "debug"] }],
+        "import/order": [
+            "error",
+            {
+                "alphabetize": {
+                    "order": "asc"
+                },
+                "newlines-between": "always-and-inside-groups"
+            }
+        ],
+        "import/no-unresolved": "error",
+        "promise/catch-or-return": ["error", { "allowFinally": true }]
+    },
+    "overrides": [
+        {
+            "files": "nodes/**",
+            "extends": ["plugin:n/recommended"],
+            "env": {
+                "commonjs": true,
+                "browser": false,
+                "node": true
+            },
+            "rules": {
+                "n/file-extension-in-import": "error",
+                "n/no-missing-import": "error",
+                "n/no-missing-require": "error"
+            }
+        },
+        {
+            "files": "ui/**",
+            "plugins": ["vue"],
+            "extends": ["plugin:vue/vue3-recommended"],
+            "env": {
+                "browser": true,
+                "commonjs": false
+            },
+            "parserOptions": {
+                "sourceType": "module",
+                "ecmaVersion": 2022
+            },
+            "rules": {
+                "vue/html-indent": ["error", 4],
+                "vue/singleline-html-element-content-newline": "off",
+                "vue/max-attributes-per-line": "off",
+                "vue/attribute-hyphenation": "off",
+                "promise/always-return": "off"
+            }
+        },
+        {
+            "files": "test/**",
+            "env": {
+                "commonjs": true,
+                "node": true
+            },
+            "rules": {
+                "import/no-unresolved": ["error", { "ignore": ["^node:"] }]
+            }
+        },
+        {
+            "files": "test/**/*.mjs",
+            "parserOptions": {
+                "sourceType": "module",
+                "ecmaVersion": 2022
+            },
+            "env": {
+                "commonjs": false,
+                "node": true
+            }
+        },
+        {
+            "files": "vite.config.mjs",
+            "parserOptions": {
+                "sourceType": "module",
+                "ecmaVersion": 2022
+            },
+            "env": {
+                "node": true
+            },
+            "rules": {
+                "import/no-unresolved": "off"
+            }
+        }
+    ]
+}

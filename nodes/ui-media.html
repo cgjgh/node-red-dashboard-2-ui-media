@@ -1,0 +1,599 @@
+<script type="text/javascript">
+(function () {
+    RED.nodes.registerType('ui-media', {
+        category: RED._('@flowfuse/node-red-dashboard/ui-base:ui-base.label.category'),
+        color: RED._('@flowfuse/node-red-dashboard/ui-base:ui-base.colors.light'),
+        defaults: {
+            name: { value: '' },
+            group: { type: 'ui-group', required: true },
+            order: { value: 0 },
+            width: {
+                value: 0,
+                validate: function (v) {
+                    const width = v || 0
+                    const currentGroup = $('#node-input-group').val() || this.group
+                    const groupNode = RED.nodes.node(currentGroup)
+                    const valid = !groupNode || +width <= +groupNode.width
+                    $('#node-input-size').toggleClass('input-error', !valid)
+                    return valid
+                }
+            },
+            height: { value: 0 },
+            label: { value: '' },
+            sourceMode: { value: 'dynamic' },
+            defaultUrl: { value: '' },
+            libraryFile: { value: '' },
+            mediaType: { value: 'auto' },
+            fit: { value: 'contain' },
+            placeholder: { value: 'No media loaded' },
+            minHeight: { value: 260, validate: RED.validators.number() },
+            enableZoom: { value: true },
+            enableLightbox: { value: true },
+            showToolbar: { value: true },
+            alwaysShowToolbar: { value: false },
+            showCaption: { value: true },
+            showThumbnails: { value: true },
+            slideshow: { value: false },
+            slideshowInterval: { value: 5000, validate: RED.validators.number() },
+            cacheBust: { value: false },
+            mjpegReconnectMs: { value: 3000, validate: RED.validators.number() },
+            controls: { value: true },
+            autoplay: { value: false },
+            muted: { value: true },
+            loop: { value: false },
+            showOverlays: { value: true },
+            coordinateSpace: { value: 'auto' },
+            minConfidence: { value: 0, validate: RED.validators.number() },
+            allowDrawRoi: { value: false },
+            emitClick: { value: true },
+            emitOverlayClick: { value: true },
+            emitSlideChange: { value: true },
+            emitLifecycle: { value: false },
+            passthru: { value: false },
+            maxGallerySize: { value: 50, validate: RED.validators.number() },
+            maxPayloadMB: { value: 10, validate: RED.validators.number() },
+            autoSelectLatest: { value: true }
+        },
+        inputs: 1,
+        outputs: 1,
+        icon: 'ui-media.svg',
+        paletteLabel: 'media',
+        label: function () {
+            return this.name || this.label || 'ui-media'
+        },
+        oneditprepare: function () {
+            const node = this
+
+            // Size picker compatible with Dashboard 2.0 before & after ffElementSizer rename
+            const sizer = $.fn.ffElementSizer ? 'ffElementSizer' : 'elementSizer'
+            $('#node-input-size')[sizer]({
+                width: '#node-input-width',
+                height: '#node-input-height',
+                group: '#node-input-group'
+            })
+
+            // Tabs
+            const tabs = RED.tabs.create({
+                id: 'ui-media-tabs',
+                onchange: function (tab) {
+                    $('#ui-media-tabs-content').children().hide()
+                    $('#' + tab.id).show()
+                    if (tab.id === 'ui-media-tab-library') {
+                        loadLibrary()
+                    }
+                }
+            })
+            tabs.addTab({ id: 'ui-media-tab-general', label: 'General' })
+            tabs.addTab({ id: 'ui-media-tab-display', label: 'Display' })
+            tabs.addTab({ id: 'ui-media-tab-overlays', label: 'Overlays & Events' })
+            tabs.addTab({ id: 'ui-media-tab-library', label: 'Library' })
+
+            function updateSourceModeRows () {
+                const mode = $('#node-input-sourceMode').val()
+                $('.ui-media-row-url').toggle(mode === 'url')
+                $('.ui-media-row-library').toggle(mode === 'library')
+            }
+            $('#node-input-sourceMode').on('change', updateSourceModeRows)
+            updateSourceModeRows()
+
+            // Media Library management
+            let categories = []
+            const $catSelect = $('#ui-media-lib-category')
+            const $fileList = $('#ui-media-lib-files')
+            const $libStatus = $('#ui-media-lib-status')
+
+            function setStatus (msg, isErr) {
+                $libStatus.text(msg || '').css('color', isErr ? '#c62828' : '#2e7d32')
+            }
+
+            function renderCategories (selectName) {
+                const current = selectName || $catSelect.val()
+                $catSelect.empty()
+                if (!categories.length) {
+                    $catSelect.append($('<option value="">').text('(no categories)'))
+                } else {
+                    categories.forEach(function (cat) {
+                        $catSelect.append($('<option>').val(cat.name).text(cat.name + ' (' + cat.files.length + ')'))
+                    })
+                    if (current && categories.some(c => c.name === current)) {
+                        $catSelect.val(current)
+                    }
+                }
+                renderFiles()
+            }
+
+            function renderFiles () {
+                const selected = $catSelect.val()
+                const cat = categories.find(c => c.name === selected)
+                $fileList.empty()
+                if (!cat || !cat.files.length) {
+                    $fileList.append($('<div class="ui-media-lib-empty">').text(cat ? 'No files in this category yet.' : 'Create a category to upload local media files.'))
+                    return
+                }
+                const currentRef = $('#node-input-libraryFile').val()
+                cat.files.forEach(function (file) {
+                    const isVideo = file.mimeType && file.mimeType.startsWith('video/')
+                    const fileUrl = 'ui-media/files/' + encodeURIComponent(file.category) + '/' + encodeURIComponent(file.name)
+                    const $row = $('<div class="ui-media-lib-item">')
+                    if (file.ref === currentRef) {
+                        $row.addClass('selected')
+                    }
+                    const $thumb = isVideo
+                        ? $('<div class="ui-media-lib-thumb"><i class="fa fa-film"></i></div>')
+                        : $('<img class="ui-media-lib-thumb" />').attr('src', fileUrl).attr('alt', file.name)
+                    const $info = $('<div class="ui-media-lib-info">')
+                        .append($('<div class="ui-media-lib-name">').text(file.name))
+                        .append($('<div class="ui-media-lib-meta">').text((file.size / 1024).toFixed(1) + ' KB • ' + file.mimeType))
+                    const $actions = $('<div class="ui-media-lib-actions">')
+                    const $useBtn = $('<button type="button" class="editor-button editor-button-small" title="Use as default library file">Use</button>')
+                    $useBtn.on('click', function () {
+                        $('#node-input-libraryFile').val(file.ref)
+                        $('#node-input-sourceMode').val('library').trigger('change')
+                        renderFiles()
+                        setStatus('Selected ' + file.ref + ' as default.', false)
+                    })
+                    const $delBtn = $('<button type="button" class="editor-button editor-button-small" title="Delete file"><i class="fa fa-trash"></i></button>')
+                    $delBtn.on('click', function () {
+                        $.ajax({
+                            url: 'ui-media/library/file/' + encodeURIComponent(file.category) + '/' + encodeURIComponent(file.name),
+                            type: 'DELETE',
+                            success: function () {
+                                setStatus('Deleted ' + file.name, false)
+                                loadLibrary(file.category)
+                            },
+                            error: function (xhr) {
+                                const msg = xhr.responseJSON?.error || 'Delete failed'
+                                setStatus(msg, true)
+                            }
+                        })
+                    })
+                    $actions.append($useBtn, $delBtn)
+                    $row.append($thumb, $info, $actions)
+                    $fileList.append($row)
+                })
+            }
+
+            function loadLibrary (selectCat) {
+                $.getJSON('ui-media/library')
+                    .done(function (data) {
+                        categories = Array.isArray(data.categories) ? data.categories : []
+                        renderCategories(selectCat || (node.libraryFile ? node.libraryFile.split('/')[0] : ''))
+                    })
+                    .fail(function () {
+                        setStatus('Failed to load media library.', true)
+                    })
+            }
+
+            $catSelect.on('change', renderFiles)
+
+            $('#ui-media-lib-add-cat').on('click', function () {
+                const name = ($('#ui-media-lib-new-cat').val() || '').trim()
+                if (!name) {
+                    setStatus('Enter a category name (letters, numbers, -, _).', true)
+                    return
+                }
+                $.ajax({
+                    url: 'ui-media/library/category',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ name }),
+                    success: function (res) {
+                        $('#ui-media-lib-new-cat').val('')
+                        setStatus('Created category "' + res.name + '".', false)
+                        loadLibrary(res.name)
+                    },
+                    error: function (xhr) {
+                        setStatus(xhr.responseJSON?.error || 'Could not create category.', true)
+                    }
+                })
+            })
+
+            $('#ui-media-lib-del-cat').on('click', function () {
+                const name = $catSelect.val()
+                if (!name) return
+                $.ajax({
+                    url: 'ui-media/library/category/' + encodeURIComponent(name),
+                    type: 'DELETE',
+                    success: function () {
+                        setStatus('Deleted category "' + name + '".', false)
+                        loadLibrary('')
+                    },
+                    error: function (xhr) {
+                        setStatus(xhr.responseJSON?.error || 'Could not delete category.', true)
+                    }
+                })
+            })
+
+            $('#ui-media-lib-upload-btn').on('click', function () {
+                const cat = $catSelect.val()
+                const fileInput = document.getElementById('ui-media-lib-file-input')
+                const file = fileInput && fileInput.files && fileInput.files[0]
+                if (!cat) {
+                    setStatus('Select or create a category first.', true)
+                    return
+                }
+                if (!file) {
+                    setStatus('Choose a media file to upload.', true)
+                    return
+                }
+                const reader = new FileReader()
+                reader.onload = function () {
+                    setStatus('Uploading ' + file.name + '...', false)
+                    $.ajax({
+                        url: 'ui-media/library/upload',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify({
+                            category: cat,
+                            filename: file.name,
+                            data: reader.result
+                        }),
+                        success: function (saved) {
+                            fileInput.value = ''
+                            setStatus('Uploaded ' + saved.ref, false)
+                            loadLibrary(cat)
+                        },
+                        error: function (xhr) {
+                            setStatus(xhr.responseJSON?.error || 'Upload failed.', true)
+                        }
+                    })
+                }
+                reader.readAsDataURL(file)
+            })
+        }
+    })
+})()
+</script>
+
+<style>
+    .ui-media-lib-empty {
+        padding: 12px;
+        color: #777;
+        font-style: italic;
+        border: 1px dashed #ccc;
+        border-radius: 4px;
+        text-align: center;
+    }
+    .ui-media-lib-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        margin-bottom: 6px;
+        background: #fafafa;
+    }
+    .ui-media-lib-item.selected {
+        border-color: #2196f3;
+        background: #e3f2fd;
+    }
+    .ui-media-lib-thumb {
+        width: 48px;
+        height: 36px;
+        object-fit: cover;
+        border-radius: 3px;
+        background: #e0e0e0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .ui-media-lib-info {
+        flex: 1;
+        min-width: 0;
+    }
+    .ui-media-lib-name {
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .ui-media-lib-meta {
+        font-size: 11px;
+        color: #666;
+    }
+    .ui-media-lib-actions {
+        display: flex;
+        gap: 4px;
+    }
+    .ui-media-checkbox-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+    .ui-media-checkbox-row input[type="checkbox"] {
+        width: auto;
+        margin: 0;
+    }
+    .ui-media-checkbox-row label {
+        width: auto !important;
+        margin: 0 !important;
+    }
+    .ui-media-section-title {
+        font-weight: 600;
+        margin: 12px 0 6px;
+        padding-bottom: 3px;
+        border-bottom: 1px solid #e0e0e0;
+    }
+</style>
+
+<script type="text/html" data-template-name="ui-media">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-input-group"><i class="fa fa-table"></i> Group</label>
+        <input type="text" id="node-input-group">
+    </div>
+    <div class="form-row">
+        <label><i class="fa fa-object-group"></i> Size</label>
+        <input type="hidden" id="node-input-width">
+        <input type="hidden" id="node-input-height">
+        <input type="hidden" id="node-input-order">
+        <button class="editor-button" id="node-input-size"></button>
+    </div>
+
+    <div class="form-row" style="margin-top: 10px;">
+        <ul style="min-width: 500px; margin-bottom: 14px;" id="ui-media-tabs"></ul>
+    </div>
+
+    <div id="ui-media-tabs-content" style="min-height: 220px;">
+        <!-- Tab 1: General -->
+        <div id="ui-media-tab-general">
+            <div class="form-row">
+                <label for="node-input-label"><i class="fa fa-header"></i> Label</label>
+                <input type="text" id="node-input-label" placeholder="Optional widget heading">
+            </div>
+            <div class="form-row">
+                <label for="node-input-sourceMode"><i class="fa fa-database"></i> Source</label>
+                <select id="node-input-sourceMode" style="width: 70%;">
+                    <option value="dynamic">Dynamic (via msg.payload)</option>
+                    <option value="url">Default URL (overridable via msg)</option>
+                    <option value="library">Local Library File (overridable via msg)</option>
+                </select>
+            </div>
+            <div class="form-row ui-media-row-url">
+                <label for="node-input-defaultUrl"><i class="fa fa-link"></i> Default URL</label>
+                <input type="text" id="node-input-defaultUrl" placeholder="https://example.com/camera.jpg or /stream.mjpg">
+            </div>
+            <div class="form-row ui-media-row-library">
+                <label for="node-input-libraryFile"><i class="fa fa-folder-open"></i> Library File</label>
+                <input type="text" id="node-input-libraryFile" placeholder="category/filename.png">
+            </div>
+            <div class="form-row">
+                <label for="node-input-mediaType"><i class="fa fa-picture-o"></i> Media Type</label>
+                <select id="node-input-mediaType" style="width: 70%;">
+                    <option value="auto">Auto-detect (Image / MJPEG / Video)</option>
+                    <option value="image">Image (JPG, PNG, GIF, WebP, SVG, ...)</option>
+                    <option value="mjpeg">MJPEG Stream</option>
+                    <option value="video">Video (MP4, WebM, Ogg)</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label for="node-input-fit"><i class="fa fa-arrows-alt"></i> Object Fit</label>
+                <select id="node-input-fit" style="width: 70%;">
+                    <option value="contain">Contain (fit entire media)</option>
+                    <option value="cover">Cover (fill frame, crop edges)</option>
+                    <option value="fill">Fill (stretch to fill)</option>
+                    <option value="scale-down">Scale Down</option>
+                    <option value="none">None (original size)</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label for="node-input-placeholder"><i class="fa fa-comment-o"></i> Placeholder</label>
+                <input type="text" id="node-input-placeholder" placeholder="No media loaded">
+            </div>
+        </div>
+
+        <!-- Tab 2: Display -->
+        <div id="ui-media-tab-display" style="display: none;">
+            <div class="form-row">
+                <label for="node-input-minHeight"><i class="fa fa-arrows-v"></i> Min Height</label>
+                <input type="number" id="node-input-minHeight" min="80" max="2000" style="width: 120px;"> px
+            </div>
+            <div class="ui-media-section-title">Viewer Controls</div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-enableZoom">
+                <label for="node-input-enableZoom">Enable pan &amp; zoom (wheel, pinch, drag, double-click)</label>
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-enableLightbox">
+                <label for="node-input-enableLightbox">Enable fullscreen lightbox modal</label>
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-showToolbar">
+                <label for="node-input-showToolbar">Show interactive toolbar</label>
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-alwaysShowToolbar">
+                <label for="node-input-alwaysShowToolbar">Always show toolbar (otherwise on hover)</label>
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-showCaption">
+                <label for="node-input-showCaption">Show title / caption overlay</label>
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-showThumbnails">
+                <label for="node-input-showThumbnails">Show gallery thumbnail strip</label>
+            </div>
+            <div class="ui-media-section-title">Gallery Slideshow</div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-slideshow">
+                <label for="node-input-slideshow">Auto-advance gallery slides</label>
+            </div>
+            <div class="form-row">
+                <label for="node-input-slideshowInterval"><i class="fa fa-clock-o"></i> Interval</label>
+                <input type="number" id="node-input-slideshowInterval" min="500" step="500" style="width: 120px;"> ms
+            </div>
+            <div class="ui-media-section-title">Streams &amp; Video</div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-cacheBust">
+                <label for="node-input-cacheBust">Append cache-bust timestamp to image URLs</label>
+            </div>
+            <div class="form-row">
+                <label for="node-input-mjpegReconnectMs"><i class="fa fa-refresh"></i> MJPEG Retry</label>
+                <input type="number" id="node-input-mjpegReconnectMs" min="0" step="500" style="width: 120px;"> ms (0 disables auto-reconnect)
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-controls">
+                <label for="node-input-controls">Video: Show native playback controls</label>
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-autoplay">
+                <label for="node-input-autoplay">Video: Autoplay</label>
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-muted">
+                <label for="node-input-muted">Video: Muted</label>
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-loop">
+                <label for="node-input-loop">Video: Loop</label>
+            </div>
+        </div>
+
+        <!-- Tab 3: Overlays & Events -->
+        <div id="ui-media-tab-overlays" style="display: none;">
+            <div class="ui-media-section-title">Computer-Vision Overlays</div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-showOverlays">
+                <label for="node-input-showOverlays">Show bounding-box, polygon, point &amp; text overlays</label>
+            </div>
+            <div class="form-row">
+                <label for="node-input-coordinateSpace"><i class="fa fa-crosshairs"></i> Coordinates</label>
+                <select id="node-input-coordinateSpace" style="width: 70%;">
+                    <option value="auto">Auto-detect (normalized 0–1 vs pixels)</option>
+                    <option value="normalized">Normalized (0.0 – 1.0)</option>
+                    <option value="pixel">Absolute Pixels (natural image dimensions)</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label for="node-input-minConfidence"><i class="fa fa-filter"></i> Min Score</label>
+                <input type="number" id="node-input-minConfidence" min="0" max="1" step="0.05" style="width: 120px;"> (0 – 1)
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-allowDrawRoi">
+                <label for="node-input-allowDrawRoi">Allow users to draw ROI rectangles on the image</label>
+            </div>
+
+            <div class="ui-media-section-title">Output Events</div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-emitClick">
+                <label for="node-input-emitClick">Emit image click events (with normalized &amp; pixel coords)</label>
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-emitOverlayClick">
+                <label for="node-input-emitOverlayClick">Emit overlay click events</label>
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-emitSlideChange">
+                <label for="node-input-emitSlideChange">Emit gallery slide change events</label>
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-emitLifecycle">
+                <label for="node-input-emitLifecycle">Emit load / error / video playback events</label>
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-passthru">
+                <label for="node-input-passthru">Pass incoming messages through to output</label>
+            </div>
+
+            <div class="ui-media-section-title">Limits &amp; Gallery</div>
+            <div class="form-row">
+                <label for="node-input-maxGallerySize"><i class="fa fa-clone"></i> Max Gallery</label>
+                <input type="number" id="node-input-maxGallerySize" min="1" max="500" style="width: 120px;"> items
+            </div>
+            <div class="form-row">
+                <label for="node-input-maxPayloadMB"><i class="fa fa-hdd-o"></i> Max Payload</label>
+                <input type="number" id="node-input-maxPayloadMB" min="1" max="100" style="width: 120px;"> MB
+            </div>
+            <div class="ui-media-checkbox-row">
+                <input type="checkbox" id="node-input-autoSelectLatest">
+                <label for="node-input-autoSelectLatest">Auto-select newest item on append / prepend</label>
+            </div>
+        </div>
+
+        <!-- Tab 4: Library -->
+        <div id="ui-media-tab-library" style="display: none;">
+            <div class="form-row" style="display: flex; align-items: center; gap: 6px;">
+                <label for="ui-media-lib-category" style="width: 80px;"><i class="fa fa-folder"></i> Category</label>
+                <select id="ui-media-lib-category" style="flex: 1;"></select>
+                <button type="button" class="editor-button" id="ui-media-lib-del-cat" title="Delete selected category"><i class="fa fa-trash"></i></button>
+            </div>
+            <div class="form-row" style="display: flex; align-items: center; gap: 6px;">
+                <label for="ui-media-lib-new-cat" style="width: 80px;"><i class="fa fa-plus"></i> New</label>
+                <input type="text" id="ui-media-lib-new-cat" placeholder="e.g. floorplans" style="flex: 1;">
+                <button type="button" class="editor-button" id="ui-media-lib-add-cat">Create</button>
+            </div>
+            <div class="form-row" style="display: flex; align-items: center; gap: 6px;">
+                <label for="ui-media-lib-file-input" style="width: 80px;"><i class="fa fa-upload"></i> Upload</label>
+                <input type="file" id="ui-media-lib-file-input" accept="image/*,video/mp4,video/webm,video/ogg" style="flex: 1;">
+                <button type="button" class="editor-button" id="ui-media-lib-upload-btn">Upload</button>
+            </div>
+            <div id="ui-media-lib-status" style="min-height: 18px; margin-bottom: 8px; font-size: 12px;"></div>
+            <div id="ui-media-lib-files" style="max-height: 240px; overflow-y: auto;"></div>
+        </div>
+    </div>
+</script>
+
+<script type="text/html" data-help-name="ui-media">
+    <p>A rich image, MJPEG stream, video, gallery/carousel, and computer-vision overlay viewer widget for <b>Node-RED Dashboard 2.0</b>.</p>
+
+    <h3>Supported Input Sources (<code>msg.payload</code>)</h3>
+    <ul>
+        <li><b>URL / relative path:</b> <code>"https://example.com/cam.jpg"</code> or <code>"/ui-media/files/cameras/front.jpg"</code></li>
+        <li><b>Node.js Buffer / Uint8Array:</b> Automatically detects MIME type (JPEG, PNG, GIF, WebP, BMP, AVIF, ICO, SVG, MP4, WebM, Ogg) from magic bytes.</li>
+        <li><b>Base64 / Data URI:</b> Raw Base64 string or full <code>data:image/...;base64,...</code> URI.</li>
+        <li><b>Rich Object:</b> <code>{ src, type, mimeType, title, caption, alt, overlays, metadata, id }</code> (aliases: <code>url</code>, <code>image</code>, <code>data</code>, <code>buffer</code>, <code>library</code>, <code>annotations</code>).</li>
+        <li><b>Gallery Array:</b> An array of any of the above sources opens the carousel/gallery view.</li>
+    </ul>
+
+    <h3>Gallery &amp; Overlay Actions (<code>msg.action</code>)</h3>
+    <ul>
+        <li><code>clear</code> — Remove all media items.</li>
+        <li><code>select</code> — Jump to <code>msg.index</code> or <code>msg.id</code>.</li>
+        <li><code>next</code> / <code>prev</code> — Step through gallery items.</li>
+        <li><code>append</code> / <code>prepend</code> — Add item(s) to the gallery (bounded by <i>Max Gallery</i>).</li>
+        <li><code>remove</code> — Remove item by <code>msg.id</code> or <code>msg.index</code>.</li>
+        <li><code>setOverlays</code> / <code>addOverlay</code> / <code>clearOverlays</code> — Update CV overlays without re-sending the image buffer.</li>
+        <li><code>refresh</code> — Increment refresh token and cache-bust the active image URL.</li>
+    </ul>
+
+    <h3>Computer-Vision Overlays (<code>msg.overlays</code>)</h3>
+    <p>Supports <code>bbox</code> (<code>[x,y,w,h]</code>, <code>xyxy</code>, or <code>{x,y,width,height}</code>), <code>polygon</code>, <code>polyline</code>, <code>circle</code>, <code>point</code>, and <code>text</code>. Both normalized (<code>0..1</code>) and pixel coordinates are supported.</p>
+
+    <h3>Dynamic Properties (<code>msg.ui_update</code>)</h3>
+    <p>Override at runtime: <code>label</code>, <code>fit</code>, <code>showToolbar</code>, <code>showOverlays</code>, <code>enableZoom</code>, <code>enableLightbox</code>, <code>showThumbnails</code>, <code>allowDrawRoi</code>, <code>minConfidence</code>, <code>placeholder</code>, <code>autoplay</code>, <code>muted</code>, <code>loop</code>, <code>controls</code>, <code>cacheBust</code>, <code>slideshow</code>, <code>slideshowInterval</code>.</p>
+
+    <h3>Output Events</h3>
+    <ul>
+        <li><code>click</code> — Image click coordinates (<code>normalized</code> and <code>pixel</code>).</li>
+        <li><code>overlay-click</code> — Clicked overlay object and index.</li>
+        <li><code>roi-drawn</code> — User-drawn bounding box (<code>bbox</code> and <code>pixelBbox</code>).</li>
+        <li><code>slide-change</code> — Active gallery index and item id.</li>
+        <li><code>media-load</code> / <code>media-error</code> / <code>video-event</code> — Optional lifecycle events.</li>
+    </ul>
+</script>

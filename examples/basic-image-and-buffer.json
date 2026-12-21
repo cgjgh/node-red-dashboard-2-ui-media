@@ -1,0 +1,71 @@
+[
+    {
+        "id": "ex-media-tab-1",
+        "type": "tab",
+        "label": "ui-media: Basic & Buffer",
+        "disabled": false,
+        "info": "Demonstrates displaying URLs, data URIs, and binary Buffers in ui-media."
+    },
+    {
+        "id": "ex-media-url-inject",
+        "type": "inject",
+        "z": "ex-media-tab-1",
+        "name": "Send URL image",
+        "props": [
+            { "p": "payload" },
+            { "p": "title", "v": "SVG Sample Banner", "vt": "str" },
+            { "p": "caption", "v": "Loaded via data URI", "vt": "str" }
+        ],
+        "payload": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='450'><rect width='800' height='450' fill='%230f172a'/><circle cx='400' cy='225' r='120' fill='%2338bdf8' opacity='0.85'/><text x='400' y='235' text-anchor='middle' fill='white' font-size='32' font-family='sans-serif'>ui-media ready</text></svg>",
+        "payloadType": "str",
+        "x": 190,
+        "y": 140,
+        "wires": [["ex-media-node-1"]]
+    },
+    {
+        "id": "ex-media-buf-inject",
+        "type": "inject",
+        "z": "ex-media-tab-1",
+        "name": "Send Buffer (SVG)",
+        "props": [{ "p": "payload" }],
+        "x": 180,
+        "y": 200,
+        "wires": [["ex-media-buf-fn"]]
+    },
+    {
+        "id": "ex-media-buf-fn",
+        "type": "function",
+        "z": "ex-media-tab-1",
+        "name": "Create image Buffer",
+        "func": "const svg = `<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"640\" height=\"360\"><rect width=\"640\" height=\"360\" fill=\"#1e293b\"/><text x=\"320\" y=\"188\" text-anchor=\"middle\" fill=\"#22c55e\" font-size=\"28\" font-family=\"sans-serif\">Binary Buffer @ ${new Date().toLocaleTimeString()}</text></svg>`;\nmsg.payload = Buffer.from(svg, 'utf8');\nmsg.title = 'Buffer Snapshot';\nreturn msg;",
+        "outputs": 1,
+        "x": 400,
+        "y": 200,
+        "wires": [["ex-media-node-1"]]
+    },
+    {
+        "id": "ex-media-node-1",
+        "type": "ui-media",
+        "z": "ex-media-tab-1",
+        "name": "Media Viewer",
+        "label": "Basic Image & Buffer",
+        "width": 6,
+        "height": 6,
+        "enableZoom": true,
+        "enableLightbox": true,
+        "showToolbar": true,
+        "x": 630,
+        "y": 170,
+        "wires": [["ex-media-dbg-1"]]
+    },
+    {
+        "id": "ex-media-dbg-1",
+        "type": "debug",
+        "z": "ex-media-tab-1",
+        "name": "Viewer Events",
+        "active": true,
+        "x": 830,
+        "y": 170,
+        "wires": []
+    }
+]
