@@ -1,8 +1,27 @@
 # @cgjgh/node-red-dashboard-2-ui-media
 
+[![npm version](https://img.shields.io/npm/v/%40cgjgh%2Fnode-red-dashboard-2-ui-media)](https://www.npmjs.com/package/@cgjgh/node-red-dashboard-2-ui-media)
+[![CI](https://github.com/cgjgh/node-red-dashboard-2-ui-media/actions/workflows/ci.yml/badge.svg)](https://github.com/cgjgh/node-red-dashboard-2-ui-media/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Dashboard 2.0](https://img.shields.io/badge/FlowFuse-Dashboard%202.0-0ea5e9)](https://dashboard.flowfuse.com/)
+
 A rich, native **Image, MJPEG Stream, Video, Gallery/Carousel, and Computer-Vision Overlay Viewer** widget for [Node-RED Dashboard 2.0](https://dashboard.flowfuse.com/) (`@flowfuse/node-red-dashboard`).
 
 Built as a modern Dashboard 2.0 successor to the legacy `node-red-contrib-ui-media` node—without writing custom Vue `<v-img>` snippets inside `ui-template`.
+
+![ui-media AI optical inspection with aligned CV bounding boxes and ROI polygon](https://raw.githubusercontent.com/cgjgh/node-red-dashboard-2-ui-media/main/assets/preview-cv-overlays.png)
+
+## Previews
+
+### Gallery & Carousel Mode (Light Theme)
+
+Multi-item carousel with thumbnail strip, slide counter, navigation arrows, zoom toolbar, and caption bar:
+
+![ui-media light theme gallery carousel preview](https://raw.githubusercontent.com/cgjgh/node-red-dashboard-2-ui-media/main/assets/preview-gallery-light.png)
+
+### Node & Flow Overview
+
+![ui-media Node-RED flow overview](https://raw.githubusercontent.com/cgjgh/node-red-dashboard-2-ui-media/main/assets/node-flow.png)
 
 ## Features
 
