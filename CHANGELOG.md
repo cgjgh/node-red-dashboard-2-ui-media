@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/cgjgh/node-red-dashboard-2-ui-media/compare/v1.1.0...v1.1.1) (2026-12-22)
+
+
+### Miscellaneous Chores
+
+* publish README previews to npm ([7ccbc78](https://github.com/cgjgh/node-red-dashboard-2-ui-media/commit/7ccbc7853aac12f231cecb6c06970cb4d203daaf))
+
 ## [1.1.0](https://github.com/cgjgh/node-red-dashboard-2-ui-media/compare/v1.0.0...v1.1.0) (2026-12-22)
 
 
